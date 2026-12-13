@@ -39,8 +39,11 @@ for f in sorted(glob.glob(os.path.join(ROOT, '*.js')) + glob.glob(os.path.join(R
     files.append('./' + n + vq)
 for f in sorted(glob.glob(os.path.join(ROOT, 'data', '*.js'))): files.append('./data/' + os.path.basename(f) + vq)
 files.append('./vendor/parallax-js/3.1.0/parallax.min.js' + vq)
-files += ['../Dunia-Emosi/games/data/save-engine.js' + vq, '../Dunia-Emosi/games/data/soal-engine.js' + vq, '../Dunia-Emosi/games/data/soal-gen-matematika.js' + vq,
-          '../Dunia-Emosi/assets/apple-touch-icon.png', '../Dunia-Emosi/assets/favicon-32.png']
+# every shared Dunia script index.html loads (2026-12-13: a hand list here missed vfx-db, dunia-music, speedlines-fx,
+# weather-alive and dunia-weather, so those never reached the offline cache)
+_idx = open(os.path.join(ROOT, 'index.html')).read()
+files += sorted(set(m + vq for m in re.findall(r'src="(\.\./Dunia-Emosi/[^"?]+\.js)', _idx)))
+files += ['../Dunia-Emosi/assets/apple-touch-icon.png', '../Dunia-Emosi/assets/favicon-32.png']
 for f in sorted(glob.glob(os.path.join(ROOT, 'assets', 'blippi', '*.webp')) + glob.glob(os.path.join(ROOT, 'assets', 'blippi', 'trip', '*.webp')) + glob.glob(os.path.join(ROOT, 'assets', 'vfx', '*.webp'))):
     files.append('./' + os.path.relpath(f, ROOT))
 for f in sorted(glob.glob(os.path.join(ROOT, 'assets', 'race', '*', '*.webp')) + glob.glob(os.path.join(ROOT, 'assets', 'arena', '*.webp'))):

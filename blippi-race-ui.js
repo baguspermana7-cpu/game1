@@ -177,6 +177,9 @@
     Rc.stop()
     var ok = Rc.start({ arena: sel.arena, vehicle: sel.vehicle, mode: sel.mode, canvas: cv })
     if (!ok) { to('arena'); return }
+    // owner 2026-12-12 ("speedline ... balapan di blippi"): Dunia's shared weather layer over the track, pointer-events
+    // none, under the HUD: wind speedlines, rain on the water park; stopped with the race
+    wx(); try { S.wx = w.DuniaWeather ? w.DuniaWeather.mount(S.race, { mode: sel.arena === 'taman-air' ? 'rain' : 'wind', seed: 'blippi-' + sel.arena, z: 0, after: cv, band: 0, intensity: 1 }) : null } catch (e) { S.wx = null }
     hud()
     if (Rc.reduced()) {
       fade(S.pre, 1, 0, d, function () { S.pre.classList.remove('on'); S.pre.style.opacity = '' })
@@ -292,10 +295,11 @@
     startCountdown()
   }
 
+  function wx () { try { if (S.wx) S.wx.destroy() } catch (e) {} S.wx = null }
   /* ---------- flow ---------- */
   function to (name) {
     cancelAll()
-    if (name !== 'race') { Rc.stop(); S.race.innerHTML = ''; S.lapChip = null; S.say = null }
+    if (name !== 'race') { Rc.stop(); wx(); S.race.innerHTML = ''; S.lapChip = null; S.say = null }
     if (name === 'vehicle') buildVehicle()
     else if (name === 'arena') buildArena()
     else if (name === 'pre') buildPre()
@@ -325,7 +329,7 @@
   function close () {
     // results/any -> hub: dispose listeners + timers, destroy parallax (stopped in open), clear VFX pools, then enter the hub
     cancelAll()
-    Rc.stop()
+    Rc.stop(); wx()
     if (!root) return
     root.hidden = true
     ;['vehicle', 'arena', 'pre', 'race', 'results'].forEach(function (n) { S[n].classList.remove('on'); S[n].innerHTML = ''; S[n].style.opacity = '' })
