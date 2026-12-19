@@ -276,6 +276,7 @@
     if (S.bAnim) { try { S.bAnim.cancel() } catch (e) { /* done */ } }
     b.textContent = text
     b.setAttribute('data-kind', kind || '')
+    clearOfSay()
     if (!b.animate) return
     var rm = Rc.reduced()
     var hold = kind === 'finis' ? 1400 : 1000
@@ -288,10 +289,29 @@
     anims.push(a)
     a.onfinish = function () { if (S.bAnim === a) { b.textContent = ''; b.removeAttribute('data-kind') } }
   }
+  // the big word keeps clear of Blippi's bubble (top left): on a short landscape screen "Oops, pelan-pelan ya!" sat on
+  // the left of TURBO!. Beside the bubble when the word fits there, else under it. Measured, so every size is covered.
+  function clearOfSay () {
+    var b = S.banner, sb = S.sayBox
+    if (!b || !S.race) return
+    b.style.left = ''; b.style.top = ''
+    if (!b.textContent || !sb || !sb.classList.contains('on')) return
+    // the layout box, not the drawn one: mid-entrance the word is still scale(.55) and would look clear. At its peak it is
+    // scale(1.06), so 3 % wider on each side, plus 10 px air. translate(-50%) centres it on left:50%.
+    var op = (b.offsetParent || S.race).getBoundingClientRect(), bw = b.offsetWidth, bh = b.offsetHeight
+    var br = { left: op.left + b.offsetLeft - bw / 2, right: op.left + b.offsetLeft + bw / 2, top: op.top + b.offsetTop, bottom: op.top + b.offsetTop + bh, width: bw, height: bh }
+    var sr = sb.getBoundingClientRect(), hr = S.race.getBoundingClientRect(), grow = br.width * 0.03, gh = br.height * 0.03
+    var left = br.left - grow, right = br.right + grow
+    if (!(left < sr.right + 10 && right > sr.left && br.top - gh < sr.bottom + 10 && br.bottom + gh > sr.top)) return
+    var shift = sr.right + 10 - left
+    if (right + shift <= hr.right - 10) b.style.left = 'calc(50% + ' + Math.ceil(shift) + 'px)'
+    else b.style.top = Math.ceil(sr.bottom - hr.top + 10 + gh) + 'px'
+  }
   function say (t) {
     if (!S.say) return
     S.say.textContent = t
     S.sayBox.classList.add('on')
+    clearOfSay()
     clearTimeout(sayT)
     sayT = setTimeout(function () { if (S.sayBox) S.sayBox.classList.remove('on') }, 3000)
   }

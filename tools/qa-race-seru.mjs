@@ -228,6 +228,31 @@ console.log('D  1280x800 desktop, arrow keys')
   await p.close()
 }
 
+// ======== E: L7 the big word and Blippi's bubble never overlap (landscape 844x390 had "Oops" on TURBO!) ========
+console.log('E  L7 banner vs bubble at 844x390, 390x844, 1280x800, both orders')
+for (const vp of [[844, 390], [390, 844], [1280, 800]]) {
+  const o = { tag: 'E', vehicle: 'police-suv', cat: 'darat', arena: 'kota-roda', mode: 'waktu', laps: 1 }
+  const p = await openRace(vp, o)
+  for (let i = 0; i < 60 && (await p.evaluate(() => BlippiRace.qa().state)) !== 'race'; i++) await sleep(200)
+  // the countdown word (JALAN!) fades first: a turbo pad is never reached while it is up
+  for (let i = 0; i < 30 && await p.evaluate(() => { const c = document.querySelector('.rcount'); return !!c && !!c.textContent && +getComputedStyle(c).opacity > 0.05 }); i++) await sleep(200)
+  for (const order of ['say-first', 'banner-first']) {
+    const r = await p.evaluate(order => {
+      const ui = BlippiRace.ui(), say = () => ui.say('Oops, pelan-pelan ya!'), ban = () => ui.banner('TURBO!', 'turbo')
+      if (order === 'say-first') { say(); ban() } else { ban(); say() }
+      const b = document.querySelector('.rbanner'), s = document.querySelector('.tsay')
+      b.getAnimations().forEach(a => { a.pause(); a.currentTime = a.effect.getTiming().duration * 0.14 })   // the word at its peak, scale(1.06)
+      s.style.transition = 'none'; s.getBoundingClientRect()
+      const br = b.getBoundingClientRect(), sr = s.getBoundingClientRect(), G = 6, hit = br.left < sr.right + G && br.right > sr.left - G && br.top < sr.bottom + G && br.bottom > sr.top - G   // 6 px air between them
+      return { hit, inside: br.left >= 0 && br.right <= innerWidth && br.top >= 0 && br.bottom <= innerHeight, b: [br.left, br.top, br.right, br.bottom].map(Math.round), s: [sr.left, sr.top, sr.right, sr.bottom].map(Math.round) }
+    }, order)
+    ok(!r.hit && r.inside, `L7 ${vp.join('x')} ${order}: TURBO! ${r.b} clear of the bubble ${r.s}, inside the screen`)
+    if (SHOTS && order === 'say-first') await shot(p, `E-${vp.join('x')}-bubble-banner`)
+    await sleep(1200)
+  }
+  await p.close()
+}
+
 ok(errs.length === 0, 'L2 0 page errors ' + errs.slice(0, 3).join(' | '))
 await b.close()
 console.log(`qa-race-seru ${PATH}: ${pass} passed, ${fail} failed`)

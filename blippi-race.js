@@ -744,7 +744,7 @@
   }
 
   w.BlippiRace = {
-    D: RD, R: RR, NAMES: NAMES, ANAMES: ANAMES, setUI: function (u) { UI = u }, start: start, stop: stop, begin: begin, load: load, vehicleUrls: vehicleUrls, vurl: vurl, aurl: aurl, vehicle: vehicle, arena: arenaRec,
+    D: RD, R: RR, NAMES: NAMES, ANAMES: ANAMES, setUI: function (u) { UI = u }, ui: function () { return UI } /* test seam, qa-race-seru L7 */, start: start, stop: stop, begin: begin, load: load, vehicleUrls: vehicleUrls, vurl: vurl, aurl: aurl, vehicle: vehicle, arena: arenaRec,
     oriNow: oriNow, reduced: reduced, finish: finish, saveResult: saveResult, resize: resize, cache: cache, viewFor: viewFor, nearest: nearest, pointAt: pointAt, prep: prep,
     running: function () { return !!R },
     pauseRun: function () { if (R && R.state === 'race') { R.state = 'paused'; R.pausedAt = R.t } },
