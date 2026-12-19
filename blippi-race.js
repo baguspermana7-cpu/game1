@@ -292,8 +292,8 @@
       var due = [0.2, 0.45, 0.75]
       if (r.st.finBursts < due.length && r.fbT >= due[r.st.finBursts]) {
         var k = r.st.finBursts++
-        spawnFx('confetti', r.x + (k - 1) * 150, r.y - 30 - k * 20, 330)
-        if (k === 1) spawnFx('gold-star', r.x, r.y - 70, 300)
+        spawnFx('confetti', r.x + (k - 1) * 170, r.y - 140 - k * 24, 330)   // above the vehicle: over it, the confetti washed the car out
+        if (k === 1) spawnFx('gold-star', r.x, r.y - 190, 300)
       }
     }
   }
@@ -549,7 +549,8 @@
   }
   function spawnFx (name, x, y, size) {
     if (!R || !V[name] || R.fx.length > 14) return
-    R.fx.push({ k: V[name].file, x: x, y: y, s: size, t: 0, d: 0.7, b: V[name].blend })
+    // the turbo streaks sit UNDER the vehicle: drawn over it they hid the car or plane for most of the boost
+    R.fx.push({ k: V[name].file, x: x, y: y, s: size, t: 0, d: 0.7, b: V[name].blend, under: name === 'speed' })
     if (cache[V[name].file] === undefined) load([V[name].file], function () {})
   }
 
@@ -646,6 +647,7 @@
     c.beginPath(); c.ellipse(r.x, r.y + 8, rec0.box[r.view][0] * sc * 0.4, rec0.box[r.view][1] * sc * 0.14, 0, 0, 6.3); c.fill()
     drawParts(c)
     if (r.ghostPose) drawVeh(c, r.o.vehicle, r.ghostPose.view, r.ghostPose.mirror, 0, r.ghostPose.x, r.ghostPose.y, sc, 0.42)
+    drawFx(c, dt, true)
     var bob = reduced() ? 0 : (r.state === 'race' ? Math.sin(r.t * 14) * 1.2 : 0)
     c.save()
     c.translate(r.x, r.y + bob)
@@ -666,10 +668,17 @@
         c.restore()
       }
     }
-    // fx
+    drawFx(c, dt, false)
+    drawLines(c)
+    drawMini(c)
+  }
+  // one pass per layer, so every effect ages exactly once a frame
+  function drawFx (c, dt, under) {
+    var r = R
     var i
     for (i = r.fx.length - 1; i >= 0; i--) {
       var f = r.fx[i]
+      if (!!f.under !== under) continue
       f.t += (r.state === 'paused' ? 0 : dt)
       var p2 = f.t / f.d
       if (p2 >= 1) { r.fx.splice(i, 1); continue }
@@ -682,8 +691,6 @@
       c.drawImage(im, f.x - wd / 2, f.y - wd * im.height / im.width / 2, wd, wd * im.height / im.width)
       c.restore()
     }
-    drawLines(c)
-    drawMini(c)
   }
 
   /* ---------- input ---------- */
