@@ -191,19 +191,37 @@
     }
     ;['vehicle', 'arena', 'results'].forEach(function (n) { S[n].classList.remove('on') })
     var n = 3
+    var ring = el('span', 'rring', S.race)
     var cdn = el('div', 'rcount', S.race, '3')
     cdn.setAttribute('aria-live', 'assertive')
     cdn.setAttribute('data-count', '3')
+    ring.setAttribute('data-count', '3')
+    // every light: the number lands big and shrinks away while a ring opens around it (opacity only under reduced motion)
+    var pulse = function (v) {
+      cdn.setAttribute('data-count', v); ring.setAttribute('data-count', v)
+      if (!cdn.animate) return
+      var cs = 'translate(-50%,-50%) '
+      var a1 = cdn.animate(Rc.reduced()
+        ? [{ opacity: 0 }, { opacity: 1, offset: 0.25 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }]
+        : [{ opacity: 0, transform: cs + 'scale(1.7)', easing: 'cubic-bezier(.23,1,.32,1)' }, { opacity: 1, transform: cs + 'scale(1)', offset: 0.22 }, { opacity: 1, transform: cs + 'scale(.96)', offset: 0.8, easing: 'ease-in' }, { opacity: 0, transform: cs + 'scale(.7)' }],
+      { duration: v === '0' ? 900 : 780, easing: 'linear', fill: 'both' })
+      var a2 = ring.animate(Rc.reduced()
+        ? [{ opacity: 0.8 }, { opacity: 0 }]
+        : [{ opacity: 0.95, transform: cs + 'scale(.5)' }, { opacity: 0, transform: cs + 'scale(' + (v === '0' ? 3 : 1.9) + ')' }],
+      { duration: v === '0' ? 900 : 700, easing: 'cubic-bezier(.23,1,.32,1)', fill: 'both' })
+      anims.push(a1, a2)
+    }
+    pulse('3')
     var tick = function () {
       if (my !== token) return
       n--
-      if (n > 0) { cdn.textContent = String(n); cdn.setAttribute('data-count', String(n)); w.Blippi.sfx('tap'); later(tick, 800) } else {
+      if (n > 0) { cdn.textContent = String(n); pulse(String(n)); w.Blippi.sfx('tap'); later(tick, 800) } else {
         cdn.textContent = 'JALAN!'
-        cdn.setAttribute('data-count', '0')
+        pulse('0')
         w.Blippi.sfx('ok')
         Rc.begin()
         state = 'race'
-        later(function () { if (cdn.parentNode) cdn.parentNode.removeChild(cdn) }, 700)
+        later(function () { if (cdn.parentNode) cdn.parentNode.removeChild(cdn); if (ring.parentNode) ring.parentNode.removeChild(ring) }, 900)
       }
     }
     later(tick, d + 800)
@@ -216,6 +234,8 @@
     var ch = el('div', 'rchips', wrap)
     S.lapChip = el('b', 'rchip', ch, 'Putaran 1')
     S.timeChip = el('b', 'rchip mono', ch, '0:00.0')
+    S.chips = ch
+    S.posChip = null
     var sayBox = el('div', 'tsay', S.race)
     sayBox.setAttribute('aria-live', 'polite')
     var pf = el('span', 'tprof small', sayBox); img('assets/blippi/blippi-profil.webp', '', pf)
@@ -230,10 +250,43 @@
     var txt = R.mode === 'bebas' ? 'Putaran ' + (R.lap + 1) : 'Putaran ' + Math.min(R.laps, R.lap + 1) + '/' + Math.ceil(R.laps)
     var h = txt + '|' + fmt(t)
     if (h === lastHud) return
+    var lapChanged = lastHud && lastHud.split('|')[0] !== txt
     lastHud = h
+    if (lapChanged) popNode(S.lapChip)
     S.lapChip.textContent = txt
     S.timeChip.textContent = R.mode === 'bebas' ? fmt(t) : fmt(t)
+    if (R.ghost && R.lead != null && R.leadSign) {
+      if (!S.posChip) { S.posChip = el('b', 'rchip', S.chips, ''); S.chips.insertBefore(S.posChip, S.lapChip) }
+      var pos = R.leadSign > 0 ? '1' : '2'
+      if (S.posChip.getAttribute('data-pos') !== pos) { S.posChip.setAttribute('data-pos', pos); S.posChip.textContent = 'Posisi ' + pos + '/2'; popNode(S.posChip) }
+    }
     if (R.wrong > 2 && !S._wrong) { S._wrong = 1; say('Ayo putar balik, jalannya ke arah sana ya.'); setTimeout(function () { S._wrong = 0 }, 6000) }
+  }
+  // a chip pops when its number changes (a soft fade under reduced motion)
+  function popNode (n) {
+    if (!n || !n.animate) return
+    var a = n.animate(Rc.reduced() ? [{ opacity: 0.55 }, { opacity: 1 }] : [{ transform: 'scale(1)' }, { transform: 'scale(1.22)', offset: 0.4 }, { transform: 'scale(1)' }], { duration: Rc.reduced() ? 260 : 380, easing: 'cubic-bezier(.23,1,.32,1)' })
+    anims.push(a)
+  }
+  // one big word in the middle of the track: TURBO!, PUTARAN 2!, KAMU DI DEPAN!, FINIS! A new word replaces the old one.
+  function banner (text, kind) {
+    if (!S.race || state === 'closed' || state === 'results') return
+    var b = S.banner
+    if (!b || b.parentNode !== S.race) { b = S.banner = el('div', 'rbanner', S.race); b.setAttribute('aria-live', 'polite') }
+    if (S.bAnim) { try { S.bAnim.cancel() } catch (e) { /* done */ } }
+    b.textContent = text
+    b.setAttribute('data-kind', kind || '')
+    if (!b.animate) return
+    var rm = Rc.reduced()
+    var hold = kind === 'finis' ? 1400 : 1000
+    var a = b.animate(rm
+      ? [{ opacity: 0 }, { opacity: 1, offset: 0.15 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }]
+      : [{ opacity: 0, transform: 'translate(-50%,0) scale(.55)', easing: 'cubic-bezier(.23,1,.32,1)' }, { opacity: 1, transform: 'translate(-50%,0) scale(1.06)', offset: 0.14, easing: 'ease-out' }, { opacity: 1, transform: 'translate(-50%,0) scale(1)', offset: 0.22 },
+        { opacity: 1, transform: 'translate(-50%,0) scale(1)', offset: 0.78, easing: 'ease-in' }, { opacity: 0, transform: 'translate(-50%,-26px) scale(1)' }],
+    { duration: hold, easing: 'linear', fill: 'both' }) // easing sits on the keyframes: a timing-level ease-out would park the word in its fade-out for most of its life
+    S.bAnim = a
+    anims.push(a)
+    a.onfinish = function () { if (S.bAnim === a) { b.textContent = ''; b.removeAttribute('data-kind') } }
   }
   function say (t) {
     if (!S.say) return
@@ -265,7 +318,8 @@
   function finishHook (R) {
     // race -> results: input is already disabled by the core; let short VFX settle 180 ms, freeze on the current matched view, then 240 ms crossfade
     var res = Rc.saveResult(R)
-    later(function () { buildResults(R, res); state = 'results'; show('results', 240) }, dur(180))
+    // the finish plays out first: slow motion + confetti + FINIS! (a calmer, shorter beat under reduced motion), then the results
+    later(function () { buildResults(R, res); state = 'results'; show('results', 240) }, Rc.reduced() ? 600 : 1600)
   }
   function buildResults (R, res) {
     var p = S.results
@@ -299,7 +353,7 @@
   /* ---------- flow ---------- */
   function to (name) {
     cancelAll()
-    if (name !== 'race') { Rc.stop(); wx(); S.race.innerHTML = ''; S.lapChip = null; S.say = null }
+    if (name !== 'race') { Rc.stop(); wx(); S.race.innerHTML = ''; S.lapChip = null; S.say = null; S.banner = null; S.bAnim = null; S.posChip = null }
     if (name === 'vehicle') buildVehicle()
     else if (name === 'arena') buildArena()
     else if (name === 'pre') buildPre()
@@ -334,7 +388,7 @@
     root.hidden = true
     ;['vehicle', 'arena', 'pre', 'race', 'results'].forEach(function (n) { S[n].classList.remove('on'); S[n].innerHTML = ''; S[n].style.opacity = '' })
     S.iris.className = 'riris'
-    S.lapChip = null; S.say = null
+    S.lapChip = null; S.say = null; S.banner = null; S.bAnim = null; S.posChip = null
     state = 'closed'
     doc.body.classList.remove('trip-on')
     var B = w.Blippi
@@ -343,7 +397,7 @@
   }
   doc.addEventListener('visibilitychange', function () { if (doc.hidden && Rc.running()) pause() })
 
-  Rc.setUI({ tick: tick, say: say, finish: finishHook, pause: pause, orientationChanged: orientationChanged })
+  Rc.setUI({ tick: tick, say: say, banner: banner, finish: finishHook, pause: pause, orientationChanged: orientationChanged })
   Rc.open = open
   Rc.close = close
   Rc.flow = function () { return { state: state, sel: sel, token: token, timers: timers.length, anims: anims.length } }
